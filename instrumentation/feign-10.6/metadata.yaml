@@ -1,0 +1,9 @@
+display_name: Feign
+description: >
+  This instrumentation provides the original Feign method path template to the underlying
+  HTTP client instrumentation when experimental HTTP client telemetry is enabled.
+library_link: https://github.com/OpenFeign/feign
+features:
+  - CONTEXT_PROPAGATION
+configurations:
+  - ref: http.client.emit-experimental-telemetry
