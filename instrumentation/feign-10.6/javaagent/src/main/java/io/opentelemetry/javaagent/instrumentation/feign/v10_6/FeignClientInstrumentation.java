@@ -16,7 +16,6 @@ import feign.RequestTemplate;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.incubator.semconv.http.HttpClientUrlTemplate;
-import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.UrlParser;
 import io.opentelemetry.javaagent.bootstrap.internal.AgentCommonConfig;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
@@ -67,11 +66,7 @@ class FeignClientInstrumentation implements TypeInstrumentation {
       }
 
       // Feign has already expanded the request template.
-      String path = metadata.template().path();
-      if (!path.startsWith("/")) {
-        path = UrlParser.getPath(path);
-      }
-      return path == null ? null : HttpClientUrlTemplate.with(context, path).makeCurrent();
+      return HttpClientUrlTemplate.with(context, metadata.template().path()).makeCurrent();
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
