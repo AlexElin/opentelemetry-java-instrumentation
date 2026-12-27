@@ -1,5 +1,5 @@
 display_name: Feign
-description: Adds path templates to HTTP client spans.
+description: Enriches HTTP client spans.
 library_link: https://github.com/OpenFeign/feign
 features:
   - HTTP_ROUTE
