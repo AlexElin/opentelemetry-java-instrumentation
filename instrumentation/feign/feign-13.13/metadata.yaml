@@ -1,0 +1,7 @@
+display_name: Feign
+description: Enriches HTTP client spans.
+library_link: https://github.com/OpenFeign/feign
+features:
+  - HTTP_ROUTE
+configurations:
+  - ref: http.client.emit-experimental-telemetry
