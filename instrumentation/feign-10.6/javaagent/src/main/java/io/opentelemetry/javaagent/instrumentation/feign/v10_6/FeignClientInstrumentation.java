@@ -15,7 +15,7 @@ import feign.Request;
 import feign.RequestTemplate;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
-import io.opentelemetry.instrumentation.api.incubator.semconv.http.internal.HttpClientUrlTemplateUtil;
+import io.opentelemetry.instrumentation.api.incubator.semconv.http.HttpClientUrlTemplate;
 import io.opentelemetry.instrumentation.api.incubator.semconv.net.internal.UrlParser;
 import io.opentelemetry.javaagent.bootstrap.internal.AgentCommonConfig;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
@@ -55,6 +55,11 @@ class FeignClientInstrumentation implements TypeInstrumentation {
         return null;
       }
 
+      Context context = Context.current();
+      if (HttpClientUrlTemplate.get(context) != null) {
+        return null;
+      }
+
       RequestTemplate requestTemplate = request.requestTemplate();
       MethodMetadata metadata = requestTemplate == null ? null : requestTemplate.methodMetadata();
       if (metadata == null) {
@@ -66,12 +71,7 @@ class FeignClientInstrumentation implements TypeInstrumentation {
       if (!path.startsWith("/")) {
         path = UrlParser.getPath(path);
       }
-      if (path == null) {
-        return null;
-      }
-      return HttpClientUrlTemplateUtil.withRequestTemplate(
-              Context.current(), request.httpMethod().name(), request.url(), path)
-          .makeCurrent();
+      return path == null ? null : HttpClientUrlTemplate.with(context, path).makeCurrent();
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)

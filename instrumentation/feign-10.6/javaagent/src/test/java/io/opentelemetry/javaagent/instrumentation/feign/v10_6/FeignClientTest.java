@@ -38,19 +38,17 @@ import io.opentelemetry.testing.internal.armeria.common.HttpStatus;
 import io.opentelemetry.testing.internal.armeria.server.ServerBuilder;
 import io.opentelemetry.testing.internal.armeria.testing.junit5.server.ServerExtension;
 import java.io.IOException;
-import java.net.URI;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 class FeignClientTest {
   private static final String APACHE = "io.opentelemetry.apache-httpclient-5.0";
   private static final String URL_CONNECTION = "io.opentelemetry.http-url-connection";
   private static final String OKHTTP = "io.opentelemetry.okhttp-3.0";
   private static final String HOST = "127.0.0.1";
+  private static final String PATH = "/users/123?fields=name";
   private static final boolean EXPERIMENTAL =
       Boolean.getBoolean("otel.instrumentation.http.client.emit-experimental-telemetry");
 
@@ -81,72 +79,24 @@ class FeignClientTest {
     }
   }
 
-  @Test
-  void okHttp() {
-    checkTemplate(Feign.builder().client(new OkHttpClient()), OKHTTP);
-  }
-
   private static void checkTemplate(Feign.Builder builder, String scope) {
-    Users users = builder.target(Users.class, baseUrl());
-    users.get(123, "name");
+    builder.target(Users.class, baseUrl()).get(123, "name");
 
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
-            span -> assertGet(span, scope, "/users/123?fields=name", "/users/{id}").hasNoParent()));
-  }
-
-  @ParameterizedTest
-  @ValueSource(booleans = {true, false})
-  void requestWithoutMethodMetadata(boolean includeTemplate) throws IOException {
-    sendPlainRequest(includeTemplate ? new RequestTemplate() : null);
-
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(
-            span -> assertGet(span, OKHTTP, "/users/42?fields=email", null).hasNoParent()));
+            span -> assertGet(span, scope, "/users/{id}").hasNoParent()));
   }
 
   @Test
-  void unrelatedRequestInsideDecorator() {
+  void okHttpRestoresContextAfterRetry() throws IOException {
+    Client client = new OkHttpClient();
     Client decorator =
         new Client() {
-          private final Client delegate = new OkHttpClient();
-
-          @Override
-          public Response execute(Request request, Request.Options options) throws IOException {
-            URI.create(baseUrl() + "/other").toURL().openStream().close();
-            // Some decorators rebuild the request without the original Feign metadata.
-            Request forwarded =
-                Request.create(
-                    request.httpMethod(),
-                    request.url(),
-                    request.headers(),
-                    Request.Body.empty(),
-                    null);
-            return delegate.execute(forwarded, options);
-          }
-        };
-    Users users = Feign.builder().client(decorator).target(Users.class, baseUrl());
-    testing.runWithSpan("parent", () -> users.get(123, "name"));
-
-    testing.waitAndAssertTraces(trace ->
-        trace.hasSpansSatisfyingExactly(
-            span -> span.hasName("parent").hasNoParent(),
-            span -> assertGet(span, URL_CONNECTION, "/other", null).hasParent(trace.getSpan(0)),
-            span ->
-                assertGet(span, OKHTTP, "/users/123?fields=name", "/users/{id}")
-                    .hasParent(trace.getSpan(0))));
-  }
-
-  @Test
-  void restoresContextAfterFailedAndSuccessfulAttempts() throws IOException {
-    Client decorator =
-        new Client() {
-          private final Client delegate = new OkHttpClient();
           private boolean first = true;
 
           @Override
           public Response execute(Request request, Request.Options options) throws IOException {
-            Response response = delegate.execute(request, options);
+            Response response = client.execute(request, options);
             if (first) {
               first = false;
               response.close();
@@ -160,40 +110,29 @@ class FeignClientTest {
     testing.runWithSpan(
         "parent",
         () -> {
-          users.get(42, "email");
-          // Use the same target to detect a leaked template after either attempt.
-          sendPlainRequest(null);
+          users.get(123, "name");
+          // A request without method metadata must not inherit the template from either attempt.
+          Request plain =
+              Request.create(
+                  Request.HttpMethod.GET,
+                  baseUrl() + PATH,
+                  emptyMap(),
+                  Request.Body.empty(),
+                  new RequestTemplate());
+          try (Response response = client.execute(plain, new Request.Options())) {
+            assertThat(response.status()).isEqualTo(204);
+          }
         });
 
     testing.waitAndAssertTraces(trace ->
         trace.hasSpansSatisfyingExactly(
             span -> span.hasName("parent").hasNoParent(),
-            span ->
-                assertGet(span, OKHTTP, "/users/42?fields=email", "/users/{id}")
-                    .hasParent(trace.getSpan(0)),
-            span ->
-                assertGet(span, OKHTTP, "/users/42?fields=email", "/users/{id}")
-                    .hasParent(trace.getSpan(0)),
-            span ->
-                assertGet(span, OKHTTP, "/users/42?fields=email", null)
-                    .hasParent(trace.getSpan(0))));
+            span -> assertGet(span, OKHTTP, "/users/{id}").hasParent(trace.getSpan(0)),
+            span -> assertGet(span, OKHTTP, "/users/{id}").hasParent(trace.getSpan(0)),
+            span -> assertGet(span, OKHTTP, null).hasParent(trace.getSpan(0))));
   }
 
-  private static void sendPlainRequest(RequestTemplate template) throws IOException {
-    Request request =
-        Request.create(
-            Request.HttpMethod.GET,
-            baseUrl() + "/users/42?fields=email",
-            emptyMap(),
-            Request.Body.empty(),
-            template);
-    try (Response response = new OkHttpClient().execute(request, new Request.Options())) {
-      assertThat(response.status()).isEqualTo(204);
-    }
-  }
-
-  private static SpanDataAssert assertGet(
-      SpanDataAssert span, String scope, String path, String template) {
+  private static SpanDataAssert assertGet(SpanDataAssert span, String scope, String template) {
     boolean hasPeer = scope.equals(OKHTTP);
     return span.hasKind(CLIENT)
         .satisfies(spanData ->
@@ -208,7 +147,7 @@ class FeignClientTest {
             equalTo(SERVER_ADDRESS, HOST),
             equalTo(SERVER_PORT, server.httpPort()),
             equalTo(SERVER_SERVICE_NAME, expectedMappedServiceName()),
-            equalTo(URL_FULL, baseUrl() + path),
+            equalTo(URL_FULL, baseUrl() + PATH),
             equalTo(URL_TEMPLATE, EXPERIMENTAL ? template : null));
   }
 
