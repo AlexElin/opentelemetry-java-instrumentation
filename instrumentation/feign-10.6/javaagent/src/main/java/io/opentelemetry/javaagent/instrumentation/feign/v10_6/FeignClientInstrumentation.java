@@ -16,7 +16,6 @@ import feign.RequestTemplate;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
 import io.opentelemetry.instrumentation.api.incubator.semconv.http.HttpClientUrlTemplate;
-import io.opentelemetry.javaagent.bootstrap.internal.AgentCommonConfig;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeInstrumentation;
 import io.opentelemetry.javaagent.extension.instrumentation.TypeTransformer;
 import javax.annotation.Nullable;
@@ -50,10 +49,6 @@ class FeignClientInstrumentation implements TypeInstrumentation {
     @Advice.OnMethodEnter(suppress = Throwable.class, inline = false)
     @Nullable
     public static Scope onEnter(@Advice.Argument(0) Request request) {
-      if (!AgentCommonConfig.get().shouldEmitExperimentalHttpClientTelemetry()) {
-        return null;
-      }
-
       Context context = Context.current();
       if (HttpClientUrlTemplate.get(context) != null) {
         return null;
