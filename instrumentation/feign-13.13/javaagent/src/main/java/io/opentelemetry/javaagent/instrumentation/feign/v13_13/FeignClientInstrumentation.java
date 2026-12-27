@@ -60,7 +60,6 @@ class FeignClientInstrumentation implements TypeInstrumentation {
         return null;
       }
 
-      // Feign has already expanded the request template.
       return HttpClientUrlTemplate.with(context, metadata.template().requestUriTemplate())
           .makeCurrent();
     }
