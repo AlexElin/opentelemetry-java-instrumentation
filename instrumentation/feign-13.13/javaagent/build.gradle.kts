@@ -10,18 +10,18 @@ muzzle {
   pass {
     group.set("io.github.openfeign")
     module.set("feign-core")
-    versions.set("[10.6.0,)")
+    versions.set("[13.13,)")
     assertInverse.set(true)
   }
 }
 
-dependencies {
-  library("io.github.openfeign:feign-core:10.6.0")
+val feignVersion = "13.13"
 
-  testLibrary("io.github.openfeign:feign-hc5:10.6.0")
-  testLibrary("io.github.openfeign:feign-okhttp:10.6.0")
-  // Feign 10.6 uses an unsupported HttpClient version (5.0-beta5).
-  testImplementation("org.apache.httpcomponents.client5:httpclient5:5.2.3")
+dependencies {
+  library("io.github.openfeign:feign-core:$feignVersion")
+
+  testLibrary("io.github.openfeign:feign-hc5:$feignVersion")
+  testLibrary("io.github.openfeign:feign-okhttp:$feignVersion")
 
   testInstrumentation(project(":instrumentation:apache-httpclient:apache-httpclient-5.0:javaagent"))
   testInstrumentation(project(":instrumentation:http-url-connection:javaagent"))

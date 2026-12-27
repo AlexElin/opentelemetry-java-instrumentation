@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.javaagent.instrumentation.feign.v10_6;
+package io.opentelemetry.javaagent.instrumentation.feign.v13_13;
 
 import static java.util.Collections.singletonList;
 
@@ -16,7 +16,7 @@ import java.util.List;
 public class FeignInstrumentationModule extends InstrumentationModule {
 
   public FeignInstrumentationModule() {
-    super("feign-10.6", "feign");
+    super("feign-13.13", "feign");
   }
 
   @Override

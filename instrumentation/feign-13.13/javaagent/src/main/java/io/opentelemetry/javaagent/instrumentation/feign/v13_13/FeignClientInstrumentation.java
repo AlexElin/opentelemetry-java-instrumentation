@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package io.opentelemetry.javaagent.instrumentation.feign.v10_6;
+package io.opentelemetry.javaagent.instrumentation.feign.v13_13;
 
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.hasClassesNamed;
 import static io.opentelemetry.javaagent.extension.matcher.AgentElementMatchers.implementsInterface;
@@ -61,7 +61,8 @@ class FeignClientInstrumentation implements TypeInstrumentation {
       }
 
       // Feign has already expanded the request template.
-      return HttpClientUrlTemplate.with(context, metadata.template().path()).makeCurrent();
+      return HttpClientUrlTemplate.with(context, metadata.template().requestUriTemplate())
+          .makeCurrent();
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class, suppress = Throwable.class, inline = false)
