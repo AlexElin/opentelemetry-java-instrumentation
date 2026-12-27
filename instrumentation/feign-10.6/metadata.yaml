@@ -1,7 +1,5 @@
 display_name: Feign
-description: >
-  Adds the Feign method's path template to HTTP client spans when experimental HTTP client
-  telemetry is enabled.
+description: This instrumentation enriches existing HTTP client spans with Feign path templates.
 library_link: https://github.com/OpenFeign/feign
 features:
   - HTTP_ROUTE

@@ -20,7 +20,7 @@ dependencies {
 
   testLibrary("io.github.openfeign:feign-hc5:10.6.0")
   testLibrary("io.github.openfeign:feign-okhttp:10.6.0")
-  // Feign 10.6 depends on HttpClient 5.0-beta5, before the first supported release.
+  // Feign 10.6 uses an unsupported HttpClient version (5.0-beta5).
   testImplementation("org.apache.httpcomponents.client5:httpclient5:5.2.3")
 
   testInstrumentation(project(":instrumentation:apache-httpclient:apache-httpclient-5.0:javaagent"))

@@ -111,7 +111,6 @@ class FeignClientTest {
         "parent",
         () -> {
           users.get(123, "name");
-          // A request without method metadata must not inherit the template from either attempt.
           Request plain =
               Request.create(
                   Request.HttpMethod.GET,

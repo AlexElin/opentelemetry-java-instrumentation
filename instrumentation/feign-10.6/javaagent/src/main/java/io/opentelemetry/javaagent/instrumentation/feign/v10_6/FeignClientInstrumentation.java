@@ -66,7 +66,7 @@ class FeignClientInstrumentation implements TypeInstrumentation {
         return null;
       }
 
-      // The request template has already been expanded. Only the method retains placeholders.
+      // Feign has already expanded the request template.
       String path = metadata.template().path();
       if (!path.startsWith("/")) {
         path = UrlParser.getPath(path);
